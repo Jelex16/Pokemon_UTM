@@ -1,0 +1,144 @@
+.pokemon-intro {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  overflow: hidden;
+  font-family: 'Courier New', monospace;
+}
+
+.intro-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+.logo-screen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  animation: fadeIn 1s ease-in;
+}
+
+.game-freak-logo {
+  font-size: 2rem;
+  color: #fff;
+  letter-spacing: 0.3em;
+  font-weight: bold;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+  animation: pulse 2s ease-in-out;
+}
+
+.title-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3rem;
+  animation: fadeIn 1s ease-in;
+}
+
+.pokemon-logo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.pokemon-text {
+  font-size: 4rem;
+  font-weight: bold;
+  color: #ffcb05;
+  text-shadow: 
+    4px 4px 0px #2c72b8,
+    6px 6px 0px #1a4a7a,
+    8px 8px 20px rgba(0, 0, 0, 0.8);
+  letter-spacing: 0.1em;
+  animation: slideDown 1s ease-out;
+  text-transform: uppercase;
+}
+
+.press-start {
+  font-size: 1.5rem;
+  color: #fff;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+  animation: fadeIn 0.5s ease-in;
+}
+
+.blink {
+  animation: blink 1s infinite;
+}
+
+.fade-out {
+  width: 100%;
+  height: 100%;
+  background: #000;
+  animation: fadeOut 0.5s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0.3;
+  }
+}
+
+@media (max-width: 768px) {
+  .pokemon-text {
+    font-size: 2.5rem;
+  }
+  
+  .game-freak-logo {
+    font-size: 1.5rem;
+  }
+  
+  .press-start {
+    font-size: 1rem;
+  }
+}

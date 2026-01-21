@@ -1,0 +1,158 @@
+.city-map {
+  width: 100vw;
+  height: 100vh;
+  background: #87CEEB;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Courier New', monospace;
+}
+
+.city-name {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #ffcb05;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 1.2rem;
+  font-weight: bold;
+  z-index: 200;
+  border: 2px solid #2c72b8;
+}
+
+.city-grid {
+  display: grid;
+  position: relative;
+  border: 2px solid #8B7355;
+  background: #90EE90;
+  image-rendering: pixelated;
+}
+
+.tile {
+  width: 32px;
+  height: 32px;
+  position: relative;
+  image-rendering: pixelated;
+}
+
+.tile-grass {
+  background: #90EE90;
+  border: 1px solid #7CCD7C;
+  position: relative;
+}
+
+.tile-grass::before {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #228B22;
+  border-radius: 50%;
+}
+
+.tile-path {
+  background: #D2B48C;
+  border: 1px solid #C4A574;
+  position: relative;
+}
+
+.tile-path::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  background: #8B7355;
+  opacity: 0.3;
+}
+
+/* Jugador */
+.player-sprite {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-box {
+  width: 24px;
+  height: 24px;
+  background: #2c72b8;
+  border: 2px solid #1a4a7a;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  image-rendering: pixelated;
+}
+
+/* Barra de herramientas */
+.toolbar {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  gap: 1rem;
+  z-index: 300;
+}
+
+.toolbar-item {
+  background: rgba(0, 0, 0, 0.8);
+  border: 2px solid #2c72b8;
+  border-radius: 8px;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 60px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toolbar-item:hover {
+  border-color: #ffcb05;
+  transform: scale(1.1);
+}
+
+.tool-icon {
+  font-size: 1.5rem;
+}
+
+.tool-label {
+  font-size: 0.7rem;
+  color: #fff;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.pokedex-tool {
+  border-color: #ffcb05;
+}
+
+@media (max-width: 768px) {
+  .tile {
+    width: 24px;
+    height: 24px;
+  }
+  
+  .player-sprite {
+    width: 24px;
+    height: 24px;
+  }
+  
+  .player-box {
+    width: 18px;
+    height: 18px;
+  }
+}
