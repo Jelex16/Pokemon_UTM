@@ -4,6 +4,9 @@ import './CityMap.css';
 import grassTileset from '../assets/resources/grass.png';
 import rocksTileset from '../assets/resources/rocks.png';
 import pathTileset from '../assets/resources/path.png';
+import pokemonCenterSprite from '../assets/resources/Pokemon_Center.png';
+import gymSprite from '../assets/resources/gym.png';
+import houseSprite from '../assets/resources/casa.png';
 
 interface CityMapProps {
   playerName: string;
@@ -13,15 +16,15 @@ interface CityMapProps {
 }
 
 const TILE_SIZE = 32;
-const MAP_WIDTH = 80;
-const MAP_HEIGHT = 80;
+const MAP_WIDTH = 200;
+const MAP_HEIGHT = 200;
 
-type TileType = 'grass' | 'tall-grass' | 'dark-grass' | 'path' | 'parking' | 'building-main' | 'building-lab' | 'building-gym-grass' | 'building-gym-water' | 'building-gym-fire' | 'building-poke-center' | 'water' | 'field' | 'track-border' | 'tree' | 'rock' | 'gym-entrance' | 'obstacle';
+type TileType = 'grass' | 'tall-grass' | 'dark-grass' | 'path' | 'parking' | 'building-main' | 'building-lab' | 'building-gym-grass' | 'building-gym-water' | 'building-gym-fire' | 'building-poke-center' | 'water' | 'field' | 'track-border' | 'tree' | 'rock' | 'gym-entrance' | 'obstacle' | 'electric' | 'poke-center' | 'gym' | 'house';
 
 export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex, initialPosition }: CityMapProps) {
   const [playerPos, setPlayerPos] = useState(initialPosition || {
-    x: 40 * TILE_SIZE + TILE_SIZE / 2,
-    y: 75 * TILE_SIZE + TILE_SIZE / 2
+    x: 100 * TILE_SIZE + TILE_SIZE / 2,
+    y: 100 * TILE_SIZE + TILE_SIZE / 2
   });
 
   const playerPosRef = useRef(playerPos);
@@ -41,11 +44,14 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
   const grassImg = useRef<HTMLImageElement>(new Image());
   const rocksImg = useRef<HTMLImageElement>(new Image());
   const pathImg = useRef<HTMLImageElement>(new Image());
+  const pokemonCenterImg = useRef<HTMLImageElement>(new Image());
+  const gymImg = useRef<HTMLImageElement>(new Image());
+  const houseImg = useRef<HTMLImageElement>(new Image());
   const [imagesLoaded, setImagesLoaded] = useState(false);
 
   useEffect(() => {
     let loadedCount = 0;
-    const totalImages = 3;
+    const totalImages = 6;
     const checkLoaded = () => {
       loadedCount++;
       if (loadedCount === totalImages) setImagesLoaded(true);
@@ -56,6 +62,12 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
     rocksImg.current.onload = checkLoaded;
     pathImg.current.src = pathTileset;
     pathImg.current.onload = checkLoaded;
+    pokemonCenterImg.current.src = pokemonCenterSprite;
+    pokemonCenterImg.current.onload = checkLoaded;
+    gymImg.current.src = gymSprite;
+    gymImg.current.onload = checkLoaded;
+    houseImg.current.src = houseSprite;
+    houseImg.current.onload = checkLoaded;
   }, []);
 
   const [viewportSize, setViewportSize] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -71,93 +83,219 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
     const visMap: TileType[][] = [];
     const varMap: number[][] = [];
 
-    // Initialize with default grass
     for (let y = 0; y < MAP_HEIGHT; y++) {
       colMap[y] = [];
       visMap[y] = [];
       varMap[y] = [];
       for (let x = 0; x < MAP_WIDTH; x++) {
-        colMap[y][x] = true; // Default walkable
+        colMap[y][x] = true;
         visMap[y][x] = 'grass';
-        // Standard grass variants: 0 or 1 (Row 0 Col 0/1)
-        varMap[y][x] = Math.random() > 0.5 ? 0 : 1;
+        varMap[y][x] = 0;
       }
     }
 
     const paintArea = (x1: number, y1: number, x2: number, y2: number, type: TileType, walkable: boolean, variant?: number) => {
-      for (let y = y1; y <= y2; y++) {
-        for (let x = x1; x <= x2; x++) {
-          if (y >= 0 && y < MAP_HEIGHT && x >= 0 && x < MAP_WIDTH) {
-            visMap[y][x] = type;
-            colMap[y][x] = walkable;
-            if (variant !== undefined) varMap[y][x] = variant;
+      for (let y = Math.max(0, y1); y <= Math.min(MAP_HEIGHT - 1, y2); y++) {
+        for (let x = Math.max(0, x1); x <= Math.min(MAP_WIDTH - 1, x2); x++) {
+          visMap[y][x] = type;
+          colMap[y][x] = walkable;
+          if (variant !== undefined) varMap[y][x] = variant;
+        }
+      }
+    };
+
+    const paintCircle = (cx: number, cy: number, radius: number, type: TileType, walkable: boolean, variant?: number) => {
+      const r2 = radius * radius;
+      for (let y = Math.floor(cy - radius); y <= Math.ceil(cy + radius); y++) {
+        for (let x = Math.floor(cx - radius); x <= Math.ceil(cx + radius); x++) {
+          if (x >= 0 && x < MAP_WIDTH && y >= 0 && y < MAP_HEIGHT) {
+            if ((x - cx) ** 2 + (y - cy) ** 2 <= r2) {
+              visMap[y][x] = type;
+              colMap[y][x] = walkable;
+              if (variant !== undefined) varMap[y][x] = variant;
+            }
           }
         }
       }
     };
 
-    // --- MAP ZONES (Terrain First) ---
+    // Helper for curved paths
+    const paintCurve = (x1: number, y1: number, x2: number, y2: number, width: number) => {
+      const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = Math.round(x1 + (x2 - x1) * t);
+        const y = Math.round(y1 + (y2 - y1) * t);
+        paintCircle(x, y, width, 'path', true);
+      }
+    };
 
-    // 1. Background: Default is Grass (done in init loop)
+    const cx = 100;
+    const cy = 100;
 
-    // 2. Zona de Agua (Noreste / Top-Right) #7DBCE5
-    paintArea(55, 0, 79, 25, 'water', false);
-    // Island
-    paintArea(68, 5, 75, 12, 'grass', true);
+    // === BORDERS ===
+    paintArea(0, 0, MAP_WIDTH - 1, 3, 'obstacle', false, 5);
+    paintArea(0, MAP_HEIGHT - 4, MAP_WIDTH - 1, MAP_HEIGHT - 1, 'obstacle', false, 5);
+    paintArea(0, 0, 3, MAP_HEIGHT - 1, 'obstacle', false, 5);
+    paintArea(MAP_WIDTH - 4, 0, MAP_WIDTH - 1, MAP_HEIGHT - 1, 'obstacle', false, 5);
 
-    // 3. Zona de Roca (Sureste / Bottom-Right) #C4A07B
-    // Using 'rock' type for the ground color.
-    paintArea(62, 50, 79, 79, 'rock', true, 0);
+    // === 4 CORNER ZONES ===
 
-    // 4. Hierba Oscura (Suroeste / Bottom-Left) #486D3A
-    paintArea(0, 55, 30, 79, 'dark-grass', true, 4);
+    // WATER ZONE (Northeast / Top Right)
+    paintCircle(160, 30, 35, 'water', false);
+    paintCircle(175, 45, 25, 'water', false);
+    paintCircle(185, 25, 20, 'water', false);
+    paintCircle(165, 35, 6, 'grass', true); // Island
 
-    // 5. Hierba Alta (Top-Left & Center Patches) #598A49
-    // Top Left large area
-    paintArea(0, 0, 40, 20, 'tall-grass', true, 3);
-    // Center patches
-    paintArea(32, 35, 38, 41, 'tall-grass', true, 3); // Left loop inner
-    paintArea(44, 43, 49, 48, 'tall-grass', true, 3); // Right loop inner
-    paintArea(52, 60, 62, 65, 'tall-grass', true, 3); // Bottom patch near rock
+    // ROCK ZONE (Southeast / Bottom Right)
+    paintCircle(165, 165, 35, 'rock', true, 0);
+    paintCircle(180, 155, 28, 'rock', true, 0);
+    paintCircle(175, 180, 25, 'rock', true, 0);
 
-    // 6. Paths (The Grey Network) #D2D2D0
-    // Main Diagonal-ish Road (Top-Left to Center)
-    paintArea(0, 22, 10, 28, 'path', true);
-    paintArea(8, 26, 20, 32, 'path', true);
-    paintArea(18, 30, 30, 36, 'path', true);
+    // DARK GRASS/FOREST ZONE (Southwest / Bottom Left)
+    paintCircle(35, 165, 40, 'dark-grass', true, 4);
+    paintCircle(50, 145, 30, 'dark-grass', true, 4);
+    paintCircle(25, 180, 25, 'dark-grass', true, 4);
+    paintCircle(35, 165, 6, 'obstacle', false, 5);
 
-    // Central Hub / Loops
-    paintArea(28, 34, 52, 58, 'path', true);
-    // Cutouts for loops (restore grass/tall-grass is simpler if we just paint path around, but here we paint path block then cutout)
-    paintArea(33, 36, 37, 40, 'tall-grass', true, 3);
-    paintArea(45, 44, 48, 47, 'tall-grass', true, 3);
+    // ELECTRIC ZONE (Northwest / Top Left) - New!
+    paintCircle(35, 35, 35, 'electric', true, 0);
+    paintCircle(50, 25, 25, 'electric', true, 0);
+    paintCircle(25, 45, 20, 'electric', true, 0);
 
-    // Bottom Paved Area (Large)
-    paintArea(20, 58, 55, 75, 'path', true);
-    paintArea(20, 58, 25, 65, 'path', true); // Connection left
+    // === CENTRAL CITY AREA ===
 
-    // Connection to Water
-    paintArea(52, 36, 56, 40, 'path', true);
-    paintArea(55, 25, 60, 40, 'path', true); // Vertical up
+    // Coordinates for reference: cx=100, cy=100
 
-    // Connection to Rock
-    paintArea(55, 65, 62, 70, 'path', true);
+    // === MAIN PATH NETWORK ===
 
-    // 7. Impassable Grass (Obstacles) #6C9456
-    // Near city boundaries and special areas
-    paintArea(12, 18, 28, 20, 'obstacle', false, 2); // Diagonal border top
-    paintArea(58, 20, 62, 25, 'obstacle', false, 2); // Near water
-    paintArea(52, 15, 54, 25, 'obstacle', false, 2);
+    // Central Plaza
+    paintCircle(cx, cy, 14, 'path', true);
+    paintCircle(cx, cy, 6, 'water', false); // Central Fountain
 
-    // --- BUILDINGS REMOVED (Only Terrain & Paths) ---
-    // (Previous code removed buildings, these comments are just placeholders now if any logic remained)
+    // Main Roads (Cross axes)
+    // Horizontal (West to East)
+    paintArea(cx - 50, cy - 4, cx + 50, cy + 3, 'path', true);
+    // Vertical (North to South)
+    paintArea(cx - 4, cy - 50, cx + 3, cy + 50, 'path', true);
 
-    // Boundaries (Obstacles)
-    paintArea(0, 0, MAP_WIDTH - 1, 1, 'obstacle', false, 2);
-    paintArea(0, MAP_HEIGHT - 2, MAP_WIDTH - 1, MAP_HEIGHT - 1, 'obstacle', false, 5);
-    paintArea(0, 0, 1, MAP_HEIGHT - 1, 'obstacle', false, 2);
-    paintArea(MAP_WIDTH - 2, 0, MAP_WIDTH - 1, MAP_HEIGHT - 1, 'obstacle', false, 5);
+    // Inner Ring Road / Residential Streets
+    // West Avenue
+    paintArea(cx - 25, cy - 35, cx - 20, cy + 35, 'path', true);
+    // East Avenue
+    paintArea(cx + 20, cy - 35, cx + 25, cy + 35, 'path', true);
 
+    // Connecting Cross Streets
+    paintArea(cx - 50, cy - 25, cx + 50, cy - 20, 'path', true);
+    paintArea(cx - 50, cy + 20, cx + 50, cy + 25, 'path', true);
+
+
+    // === POKEMON CENTER ===
+    // Centered North of Plaza
+    // Sprite size approx 9x8 tiles
+    paintArea(cx - 5, cy - 14, cx + 4, cy - 7, 'poke-center', false);
+    // Entrance
+    paintArea(cx - 1, cy - 7, cx, cy - 5, 'path', true);
+
+
+    // === GYMS ===
+
+    // Gym 1 (Water) - North East Corner of City
+    // Near Water Zone (Top Right)
+    paintArea(cx + 30, cy - 35, cx + 40, cy - 27, 'gym', false);
+    paintArea(cx + 35, cy - 27, cx + 35, cy - 25, 'path', true); // Entrancr
+    // Decor: Small ponds
+    paintCircle(cx + 42, cy - 31, 3, 'water', false);
+    paintCircle(cx + 28, cy - 31, 2, 'water', false);
+
+    // Gym 2 (Fire/Rock) - South East Corner of City
+    // Near Rock Zone (Bottom Right)
+    paintArea(cx + 30, cy + 30, cx + 40, cy + 38, 'gym', false);
+    paintArea(cx + 35, cy + 25, cx + 35, cy + 30, 'path', true); // Entrance
+    // Decor: Rocks
+    paintCircle(cx + 42, cy + 34, 2, 'rock', true, 0);
+    paintCircle(cx + 28, cy + 34, 2, 'rock', true, 0);
+
+    // Gym 3 (Plant) - South West Corner of City
+    // Near Forest Zone (Bottom Left)
+    paintArea(cx - 40, cy + 30, cx - 30, cy + 38, 'gym', false);
+    paintArea(cx - 35, cy + 25, cx - 35, cy + 30, 'path', true); // Entrance
+    // Decor: Flowers/Tall Grass
+    paintCircle(cx - 42, cy + 34, 3, 'tall-grass', true, 2);
+    paintCircle(cx - 28, cy + 34, 3, 'tall-grass', true, 2);
+
+
+    // === HOUSES ===
+    // Organized along the avenues
+
+    // North West Residential Block
+    paintArea(cx - 45, cy - 33, cx - 39, cy - 28, 'house', false);
+    paintArea(cx - 35, cy - 33, cx - 29, cy - 28, 'house', false);
+    paintArea(cx - 45, cy - 15, cx - 39, cy - 10, 'house', false);
+    paintArea(cx - 35, cy - 15, cx - 29, cy - 10, 'house', false);
+
+    // North East Residential Block
+    paintArea(cx + 29, cy - 15, cx + 35, cy - 10, 'house', false);
+    paintArea(cx + 39, cy - 15, cx + 45, cy - 10, 'house', false);
+
+    // South West Residential Block
+    paintArea(cx - 35, cy + 10, cx - 29, cy + 15, 'house', false);
+
+    // South East Residential Block
+    paintArea(cx + 29, cy + 10, cx + 35, cy + 15, 'house', false);
+    paintArea(cx + 39, cy + 10, cx + 45, cy + 15, 'house', false);
+
+
+    // === CITY DECORATION ===
+    // Trees lining the main roads
+    // Vertical Main Road Trees
+    for (let y = cy - 45; y <= cy + 45; y += 6) {
+      if (Math.abs(y - cy) > 15) { // Try not to block plaza
+        paintArea(cx - 6, y, cx - 6, y, 'tree', false);
+        paintArea(cx + 5, y, cx + 5, y, 'tree', false);
+      }
+    }
+    // Horizontal Main Road Trees
+    for (let x = cx - 45; x <= cx + 45; x += 6) {
+      if (Math.abs(x - cx) > 15) {
+        paintArea(x, cy - 6, x, cy - 6, 'tree', false);
+        paintArea(x, cy + 5, x, cy + 5, 'tree', false);
+      }
+    }
+
+
+    // === ROUTES TO ZONES ===
+
+    // To Water Zone (Northeast) - Connect from East Ave / North
+    paintCurve(cx + 25, cy - 35, 160, 35, 3);
+
+    // To Rock Zone (Southeast) - Connect from East Ave / South
+    paintCurve(cx + 25, cy + 35, 165, 165, 3);
+
+    // To Dark Grass Zone (Southwest) - Connect from West Ave / South
+    paintCurve(cx - 25, cy + 35, 35, 165, 3);
+
+    // To Electric Zone (Northwest) - Connect from West Ave / North
+    paintCurve(cx - 25, cy - 35, 35, 35, 3);
+
+    // Extra tall grass patches on routes
+    paintCircle(140, 40, 5, 'tall-grass', true, 1);
+    paintCircle(140, 150, 6, 'tall-grass', true, 1);
+    paintCircle(50, 140, 5, 'tall-grass', true, 1);
+    paintCircle(50, 50, 6, 'tall-grass', true, 1);
+
+    // === OBSTACLES (Trees/rocks scattered naturally) ===
+    for (let i = 0; i < 500; i++) {
+      const rx = Math.floor(Math.random() * MAP_WIDTH);
+      const ry = Math.floor(Math.random() * MAP_HEIGHT);
+      const distToCenter = Math.sqrt((rx - cx) ** 2 + (ry - cy) ** 2);
+
+      if (visMap[ry][rx] === 'grass' && distToCenter > 50) {
+        visMap[ry][rx] = 'obstacle';
+        colMap[ry][rx] = false;
+        varMap[ry][rx] = 2;
+      }
+    }
 
     // Calculate path variants (9-slice)
     for (let y = 0; y < MAP_HEIGHT; y++) {
@@ -167,7 +305,6 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
             const newX = x + dx;
             const newY = y + dy;
             if (newX < 0 || newX >= MAP_WIDTH || newY < 0 || newY >= MAP_HEIGHT) return false;
-            // Treat bounds as path to avoid borders on edge
             return visMap[newY][newX] === 'path';
           };
 
@@ -176,17 +313,16 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
           const w = isPath(-1, 0);
           const e = isPath(1, 0);
 
-          let variant = 10; // Default Center (Local 5 -> Global 10)
-
-          if (!n && !w) variant = 3;       // Top-Left (Local 1 -> Global 3)
-          else if (!n && !e) variant = 5;  // Top-Right (Local 3 -> Global 5)
-          else if (!s && !w) variant = 15; // Bottom-Left (Local 7 -> Global 15)
-          else if (!s && !e) variant = 17; // Bottom-Right (Local 9 -> Global 17)
-          else if (!n) variant = 4;        // Top Edge (Local 2 -> Global 4)
-          else if (!s) variant = 16;       // Bottom Edge (Local 8 -> Global 16)
-          else if (!w) variant = 9;        // Left Edge (Local 4 -> Global 9)
-          else if (!e) variant = 11;       // Right Edge (Local 6 -> Global 11)
-          else variant = 10;               // Center
+          let variant = 10;
+          if (!n && !w) variant = 3;
+          else if (!n && !e) variant = 5;
+          else if (!s && !w) variant = 15;
+          else if (!s && !e) variant = 17;
+          else if (!n) variant = 4;
+          else if (!s) variant = 16;
+          else if (!w) variant = 9;
+          else if (!e) variant = 11;
+          else variant = 10;
 
           varMap[y][x] = variant;
         }
@@ -205,22 +341,25 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
 
     ctx.imageSmoothingEnabled = false;
 
-    // Colors matching user hex codes
     const colors: Record<TileType, string> = {
-      'grass': '#9DD858',      // Pasto caminable
-      'tall-grass': '#558D47', // Hierba normal (matches "Hierba Alta" visual placement usually)
-      'dark-grass': '#602A82', // Hierba oscura (Purple)
-      'path': '#D2D2D0',       // Maintained Grey
-      'rock': '#8B4513',       // Zona de roca (Cafe/Brown)
-      'water': '#7DBCE5',      // Maintained Water
-      'obstacle': '#689054',   // Hierba no traspasable
+      'grass': '#9DD858',
+      'tall-grass': '#558D47',
+      'dark-grass': '#602A82',
+      'path': '#D2D2D0',
+      'rock': '#C45422',
+      'water': '#1E56A1',
+      'obstacle': '#689054',
       'parking': '#333333',
+      'electric': '#FFD700', // Yellow for electric zone
       'building-main': '#bf5b4b',
       'building-lab': '#6a7c8f',
       'building-gym-grass': '#4caf50',
       'building-gym-water': '#2196f3',
       'building-gym-fire': '#f44336',
       'building-poke-center': '#e91e63',
+      'poke-center': '#e91e63',
+      'gym': '#888888',
+      'house': '#bf5b4b',
       'field': '#6cb055',
       'track-border': '#d46a6a',
       'tree': '#006400',
@@ -229,24 +368,22 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // Track which tiles have been drawn as part of buildings
+    const drawnBuildings = new Set<string>();
+
     for (let y = 0; y < MAP_HEIGHT; y++) {
       for (let x = 0; x < MAP_WIDTH; x++) {
         const type = visualMap[y][x];
         const variant = variantMap[y][x];
         const destX = x * TILE_SIZE;
         const destY = y * TILE_SIZE;
+        const tileKey = `${x},${y}`;
 
         if (imagesLoaded) {
-          // Helper to get spritesheet coords (2 rows, 3 cols) for grass.png
-          // 2 rows, 3 cols.
-          // Indices:
-          // 0, 1, 2 (Top Row)
-          // 3, 4, 5 (Bottom Row)
-          const SHEET_WIDTH = 620; // Original image size
+          const SHEET_WIDTH = 620;
           const SHEET_HEIGHT = 430;
           const COLS = 3;
           const ROWS = 2;
-
           const spriteW = SHEET_WIDTH / COLS;
           const spriteH = SHEET_HEIGHT / ROWS;
 
@@ -267,44 +404,94 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
             };
           };
 
-          // Draw Ground Base first to avoid gaps
-          ctx.fillStyle = '#90EE90'; // Default grass
+          // Draw base color
+          if (type === 'grass' || type === 'tall-grass' || type === 'dark-grass' || type === 'obstacle') {
+            ctx.fillStyle = '#9DD858';
+          } else {
+            ctx.fillStyle = colors[type] || '#FFFFFF';
+          }
           ctx.fillRect(destX, destY, TILE_SIZE, TILE_SIZE);
 
           if (type === 'path') {
-            ctx.fillStyle = '#D2B48C';
-            ctx.fillRect(destX, destY, TILE_SIZE, TILE_SIZE);
             const { sx, sy, sw, sh } = getPathSrc(variant);
             ctx.drawImage(pathImg.current, sx, sy, sw, sh, destX, destY, TILE_SIZE, TILE_SIZE);
-          } else if (['grass', 'tall-grass', 'dark-grass', 'tree', 'obstacle'].includes(type)) {
-            // Render based on variant mapping
+          } else if (['tall-grass', 'dark-grass', 'obstacle'].includes(type)) {
             const { sx, sy, sw, sh } = getGrassSrc(variant);
             ctx.drawImage(grassImg.current, sx, sy, sw, sh, destX, destY, TILE_SIZE, TILE_SIZE);
-          } else if (type === 'rock') {
-            // Assuming logic for single rock variant 0
-            // Or cave entrance logic
-            // Using rocksImg
+          } else if (type === 'rock' || type === 'electric') {
             const ROCK_COLS = 5;
             const rockSx = (variant % ROCK_COLS) * TILE_SIZE;
             const rockSy = Math.floor(variant / ROCK_COLS) * TILE_SIZE;
             ctx.drawImage(rocksImg.current, rockSx, rockSy, TILE_SIZE, TILE_SIZE, destX, destY, TILE_SIZE, TILE_SIZE);
-          } else {
-            // Buildings, water, etc
-            ctx.fillStyle = colors[type] || '#FFFFFF';
-            ctx.fillRect(destX, destY, TILE_SIZE, TILE_SIZE);
-
-            if (type === 'parking') {
-              ctx.strokeStyle = 'white';
-              ctx.setLineDash([2, 2]);
-              ctx.strokeRect(destX, destY, TILE_SIZE, TILE_SIZE);
-              ctx.setLineDash([]);
-            }
+          } else if (type === 'parking') {
+            ctx.strokeStyle = 'white';
+            ctx.setLineDash([2, 2]);
+            ctx.strokeRect(destX, destY, TILE_SIZE, TILE_SIZE);
+            ctx.setLineDash([]);
           }
         } else {
           ctx.fillStyle = colors[type] || '#FF00FF';
           ctx.fillRect(destX, destY, TILE_SIZE, TILE_SIZE);
         }
       }
+    }
+
+    // Second pass: Draw buildings as complete sprites over their areas
+    if (imagesLoaded) {
+      const buildingAreas: { type: string; x: number; y: number; width: number; height: number }[] = [];
+      const processedTiles = new Set<string>();
+
+      // Find building areas
+      for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+          const type = visualMap[y][x];
+          const tileKey = `${x},${y}`;
+
+          if (['poke-center', 'gym', 'house'].includes(type) && !processedTiles.has(tileKey)) {
+            // Find the full extent of this building
+            let maxX = x;
+            let maxY = y;
+
+            // Scan right
+            while (maxX + 1 < MAP_WIDTH && visualMap[y][maxX + 1] === type) {
+              maxX++;
+            }
+
+            // Scan down
+            while (maxY + 1 < MAP_HEIGHT && visualMap[maxY + 1][x] === type) {
+              maxY++;
+            }
+
+            const width = maxX - x + 1;
+            const height = maxY - y + 1;
+
+            buildingAreas.push({ type, x, y, width, height });
+
+            // Mark all tiles in this building as processed
+            for (let by = y; by <= maxY; by++) {
+              for (let bx = x; bx <= maxX; bx++) {
+                processedTiles.add(`${bx},${by}`);
+              }
+            }
+          }
+        }
+      }
+
+      // Draw each building sprite
+      buildingAreas.forEach(building => {
+        const destX = building.x * TILE_SIZE;
+        const destY = building.y * TILE_SIZE;
+        const destWidth = building.width * TILE_SIZE;
+        const destHeight = building.height * TILE_SIZE;
+
+        if (building.type === 'poke-center') {
+          ctx.drawImage(pokemonCenterImg.current, destX, destY, destWidth, destHeight);
+        } else if (building.type === 'gym') {
+          ctx.drawImage(gymImg.current, destX, destY, destWidth, destHeight);
+        } else if (building.type === 'house') {
+          ctx.drawImage(houseImg.current, destX, destY, destWidth, destHeight);
+        }
+      });
     }
   }, [visualMap, variantMap, imagesLoaded]);
 
@@ -392,7 +579,7 @@ export default function CityMap({ playerName, hasPokedex = false, onOpenPokedex,
 
   return (
     <div className="city-map game-container">
-      <div className="city-name">Pueblo Paleta</div>
+      <div className="city-name">Ciudad Central</div>
       {hasPokedex && (
         <div className="toolbar">
           <div
