@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import './GameScene.css';
 
 interface GameSceneProps {
@@ -31,16 +31,21 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
   const [canMove, setCanMove] = useState(false);
   const [currentFloor, setCurrentFloor] = useState<Floor>('second');
   const [hasPokedex, setHasPokedex] = useState(initialHasPokedex);
-  
+
   // Posición del jugador en píxeles (movimiento fluido)
   const [playerPos, setPlayerPos] = useState({ x: 10 * TILE_SIZE + TILE_SIZE / 2, y: 2 * TILE_SIZE + TILE_SIZE / 2 });
-  const [keysPressed, setKeysPressed] = useState<Set<string>>(new Set());
+  const playerPosRef = useRef(playerPos);
+  // Mantener el ref sincronizado con el state inicial/externo si fuera necesario, 
+  // pero aquí el loop es el dueño de la verdad.
+
+  const keysPressed = useRef<Set<string>>(new Set());
   const [isTeleporting, setIsTeleporting] = useState(false);
-  
+  const requestRef = useRef<number>(0);
+
   // Crear mapas para cada piso
   const createSecondFloorMap = (): boolean[][] => {
     const map: boolean[][] = [];
-    
+
     // Inicializar todo como no caminable
     for (let y = 0; y < MAP_HEIGHT; y++) {
       map[y] = [];
@@ -48,44 +53,44 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
         map[y][x] = false;
       }
     }
-    
+
     // Área caminable (suelo del segundo piso)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       for (let y = 1; y < MAP_HEIGHT - 1; y++) {
         map[y][x] = true;
       }
     }
-    
+
     // Muebles segundo piso
     // Cama (centro izquierda)
     map[3][2] = false;
     map[3][3] = false;
     map[4][2] = false;
     map[4][3] = false;
-    
+
     // Mesa de noche
     map[3][5] = false;
     map[4][5] = false;
-    
+
     // Escritorio (derecha)
     map[2][15] = false;
     map[2][16] = false;
     map[3][15] = false;
     map[3][16] = false;
-    
+
     // Silla
     map[4][15] = false;
-    
+
     // Escaleras (arriba derecha) - caminable pero especial
     map[1][17] = true;
     map[1][18] = true;
-    
+
     return map;
   };
-  
+
   const createFirstFloorMap = (): boolean[][] => {
     const map: boolean[][] = [];
-    
+
     // Inicializar todo como no caminable
     for (let y = 0; y < MAP_HEIGHT; y++) {
       map[y] = [];
@@ -93,70 +98,74 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
         map[y][x] = false;
       }
     }
-    
+
     // Área caminable (suelo del primer piso)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       for (let y = 1; y < MAP_HEIGHT - 1; y++) {
         map[y][x] = true;
       }
     }
-    
+
     // Muebles primer piso
     // Sofá (izquierda)
     map[8][3] = false;
     map[8][4] = false;
     map[8][5] = false;
-    
+
     // Mesa de centro
     map[10][9] = false;
     map[10][10] = false;
     map[11][9] = false;
     map[11][10] = false;
-    
+
     // TV (derecha)
     map[3][16] = false;
     map[3][17] = false;
-    
+
     // Escaleras (arriba derecha) - caminable pero especial
     map[1][17] = true;
     map[1][18] = true;
-    
+
     // Puerta (abajo centro) - caminable pero especial
     map[13][9] = true;
     map[13][10] = true;
-    
+
     // NPC posición (centro)
     // El NPC está en tile [7][10] pero no bloquea
-    
+
     return map;
   };
-  
+
   const secondFloorMap = createSecondFloorMap();
   const firstFloorMap = createFirstFloorMap();
   const currentMap = currentFloor === 'second' ? secondFloorMap : firstFloorMap;
-  
+
   const houseDialogs: Dialog[] = [
     { speaker: 'Mamá', text: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.' },
     { speaker: 'Mamá', text: 'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.' },
     { speaker: 'Mamá', text: 'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.' }
   ];
-  
+
   const npcDialogs: Dialog[] = [
     { speaker: 'Ayudante', text: `¡Hola ${playerName}! El Profesor Oak me pidió que te entregara esto.` },
     { speaker: 'Ayudante', text: '¡Es una Pokédex! Te ayudará a registrar todos los Pokémon que encuentres.' },
     { speaker: 'Ayudante', text: '¡Buena suerte en tu aventura!' }
   ];
-  
+
+  const npcPostPokedexDialogs: Dialog[] = [
+    { speaker: 'Ayudante', text: '¡Usa la Pokédex sabiamente! ¡Atrápalos a todos!' }
+  ];
+
   const professorDialogs: Dialog[] = [
     { speaker: 'Profesor Oak', text: `¡Ah, ${playerName}! ¡Perfecto que hayas venido!` },
     { speaker: 'Profesor Oak', text: 'Tengo algo muy especial para ti.' },
     { speaker: 'Profesor Oak', text: 'Elige tu primer Pokémon. ¡Será tu compañero de aventuras!' },
     { speaker: 'Profesor Oak', text: '¿Estás listo para comenzar tu viaje?' }
   ];
-  
+
   const [activeDialogs, setActiveDialogs] = useState<Dialog[]>(houseDialogs);
   const [showNPCDialog, setShowNPCDialog] = useState(false);
-  
+
   const dialogs = activeDialogs;
 
   // Efecto para mostrar el texto letra por letra
@@ -167,10 +176,10 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
 
     const currentDialog = dialogs[currentDialogIndex];
     if (!currentDialog) return;
-    
+
     setDisplayedText('');
     setIsTyping(true);
-    
+
     let charIndex = 0;
     const typingInterval = setInterval(() => {
       if (charIndex < currentDialog.text.length) {
@@ -184,17 +193,17 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
 
     return () => clearInterval(typingInterval);
   }, [currentDialogIndex, dialogs.length, canMove]);
-  
+
   // Convertir posición en píxeles a tile
   const pixelToTile = (pixel: number): number => {
     return Math.floor(pixel / TILE_SIZE);
   };
-  
+
   // Convertir tile a posición en píxeles (centro del tile)
   const tileToPixel = (tile: number): number => {
     return tile * TILE_SIZE + TILE_SIZE / 2;
   };
-  
+
   // Verificar colisión en píxeles (mejorado con límites más estrictos)
   const checkCollision = (x: number, y: number): boolean => {
     // Límites estrictos del mapa (paredes exteriores)
@@ -202,36 +211,36 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
     const maxX = (MAP_WIDTH - 1) * TILE_SIZE; // Pared derecha
     const minY = TILE_SIZE; // Pared superior
     const maxY = (MAP_HEIGHT - 1) * TILE_SIZE; // Pared inferior
-    
+
     // Verificar límites del mapa (con margen para el tamaño del jugador)
     const playerRadius = TILE_SIZE / 2 - 1;
-    if (x < minX + playerRadius || 
-        x > maxX - playerRadius ||
-        y < minY + playerRadius || 
-        y > maxY - playerRadius) {
+    if (x < minX + playerRadius ||
+      x > maxX - playerRadius ||
+      y < minY + playerRadius ||
+      y > maxY - playerRadius) {
       return true; // Colisión con pared exterior
     }
-    
+
     // Obtener el tile actual
     const tileX = pixelToTile(x);
     const tileY = pixelToTile(y);
-    
+
     // Verificar límites del mapa (segunda verificación)
     if (tileX < 0 || tileX >= MAP_WIDTH || tileY < 0 || tileY >= MAP_HEIGHT) {
       return true; // Colisión con borde
     }
-    
+
     // Verificar si el tile es caminable
     return !currentMap[tileY][tileX];
   };
-  
+
   // Verificar si está en escaleras (en píxeles)
   const isOnStairs = (x: number, y: number): boolean => {
     const tileX = pixelToTile(x);
     const tileY = pixelToTile(y);
     return (tileX === 17 || tileX === 18) && tileY === 1;
   };
-  
+
   // Verificar si está en la puerta
   const isOnDoor = (x: number, y: number): boolean => {
     if (currentFloor !== 'first') return false;
@@ -239,7 +248,7 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
     const tileY = pixelToTile(y);
     return (tileX === 9 || tileX === 10) && tileY === 13;
   };
-  
+
   // Verificar si está cerca del NPC
   const isNearNPC = (x: number, y: number): boolean => {
     if (currentFloor === 'first' && !hasPokedex) {
@@ -250,120 +259,153 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
     }
     return false;
   };
-  
+
   // Sistema de movimiento continuo (solo 4 direcciones, sin diagonal)
+  const movePlayer = useCallback((_time: number) => {
+    if (!canMove || scene !== 'house' || isTeleporting) {
+      requestRef.current = requestAnimationFrame(movePlayer);
+      return;
+    }
+
+    // Controlar el frame rate si es necesario, o usar delta time
+    // Por simplicidad mantenemos la lógica actual pero en el loop de animación
+
+    // Si no hay teclas presionadas, no actualizar (excepto para mantener el loop)
+    if (keysPressed.current.size === 0) {
+      requestRef.current = requestAnimationFrame(movePlayer);
+      return;
+    }
+
+    // Usar el ref como fuente de verdad para la física
+    const currentPos = playerPosRef.current;
+    let newX = currentPos.x;
+    let newY = currentPos.y;
+    let direction: 'up' | 'down' | 'left' | 'right' | null = null;
+
+    const keys = keysPressed.current;
+
+    // Prioridad: arriba > abajo > izquierda > derecha (solo una dirección a la vez)
+    if (keys.has('ArrowUp') || keys.has('w') || keys.has('W')) {
+      direction = 'up';
+      newY = currentPos.y - PLAYER_SPEED;
+    } else if (keys.has('ArrowDown') || keys.has('s') || keys.has('S')) {
+      direction = 'down';
+      newY = currentPos.y + PLAYER_SPEED;
+    } else if (keys.has('ArrowLeft') || keys.has('a') || keys.has('A')) {
+      direction = 'left';
+      newX = currentPos.x - PLAYER_SPEED;
+    } else if (keys.has('ArrowRight') || keys.has('d') || keys.has('D')) {
+      direction = 'right';
+      newX = currentPos.x + PLAYER_SPEED;
+    }
+
+    if (!direction) {
+      requestRef.current = requestAnimationFrame(movePlayer);
+      return;
+    }
+
+    // Verificar colisiones solo en la dirección del movimiento
+    let finalX = currentPos.x;
+    let finalY = currentPos.y;
+
+    if (direction === 'up' || direction === 'down') {
+      // Movimiento vertical
+      if (!checkCollision(currentPos.x, newY)) {
+        finalY = newY;
+      }
+    } else {
+      // Movimiento horizontal
+      if (!checkCollision(newX, currentPos.y)) {
+        finalX = newX;
+      }
+    }
+
+    // Verificar escaleras (solo si realmente está sobre ellas y no está teleportando)
+    if (isOnStairs(finalX, finalY) && !isTeleporting) {
+      setIsTeleporting(true);
+      // Teleport inmediato
+      if (currentFloor === 'second') {
+        setCurrentFloor('first');
+        const nextPos = { x: finalX, y: TILE_SIZE * 1 + TILE_SIZE / 2 };
+        playerPosRef.current = nextPos;
+        setPlayerPos(nextPos);
+      } else {
+        setCurrentFloor('second');
+        const nextPos = { x: finalX, y: TILE_SIZE * 1 + TILE_SIZE / 2 };
+        playerPosRef.current = nextPos;
+        setPlayerPos(nextPos);
+      }
+      // Permitir movimiento después de 200ms
+      setTimeout(() => {
+        setIsTeleporting(false);
+      }, 200);
+
+      requestRef.current = requestAnimationFrame(movePlayer);
+      return;
+    }
+
+    // Verificar puerta (salir al mapa de la ciudad)
+    if (isOnDoor(finalX, finalY)) {
+      if (onExitToCity) {
+        onExitToCity();
+      } else {
+        onSceneComplete();
+      }
+      // Detener el loop aquí ya que cambiamos de escena
+      return;
+    }
+
+    // Verificar NPC
+    if (isNearNPC(finalX, finalY)) {
+      setCanMove(false);
+      if (hasPokedex) {
+        setActiveDialogs(npcPostPokedexDialogs);
+      } else {
+        setActiveDialogs(npcDialogs);
+      }
+      setCurrentDialogIndex(0);
+      setShowNPCDialog(true);
+
+      requestRef.current = requestAnimationFrame(movePlayer);
+      return;
+    }
+
+    const nextPos = { x: finalX, y: finalY };
+    playerPosRef.current = nextPos;
+    setPlayerPos(nextPos);
+
+    requestRef.current = requestAnimationFrame(movePlayer);
+  }, [canMove, scene, currentFloor, hasPokedex, onSceneComplete, isTeleporting, checkCollision, isNearNPC, isOnDoor, isOnStairs, npcDialogs, onExitToCity]);
+
   useEffect(() => {
-    if (!canMove || scene !== 'house' || keysPressed.size === 0 || isTeleporting) return;
-    
-    const moveInterval = setInterval(() => {
-      setPlayerPos((prev) => {
-        let newX = prev.x;
-        let newY = prev.y;
-        let direction: 'up' | 'down' | 'left' | 'right' | null = null;
-        
-        // Prioridad: arriba > abajo > izquierda > derecha (solo una dirección a la vez)
-        if (keysPressed.has('ArrowUp') || keysPressed.has('w') || keysPressed.has('W')) {
-          direction = 'up';
-          newY = prev.y - PLAYER_SPEED;
-        } else if (keysPressed.has('ArrowDown') || keysPressed.has('s') || keysPressed.has('S')) {
-          direction = 'down';
-          newY = prev.y + PLAYER_SPEED;
-        } else if (keysPressed.has('ArrowLeft') || keysPressed.has('a') || keysPressed.has('A')) {
-          direction = 'left';
-          newX = prev.x - PLAYER_SPEED;
-        } else if (keysPressed.has('ArrowRight') || keysPressed.has('d') || keysPressed.has('D')) {
-          direction = 'right';
-          newX = prev.x + PLAYER_SPEED;
-        }
-        
-        if (!direction) return prev;
-        
-        // Verificar colisiones solo en la dirección del movimiento
-        let finalX = prev.x;
-        let finalY = prev.y;
-        
-        if (direction === 'up' || direction === 'down') {
-          // Movimiento vertical
-          if (!checkCollision(prev.x, newY)) {
-            finalY = newY;
-          }
-        } else {
-          // Movimiento horizontal
-          if (!checkCollision(newX, prev.y)) {
-            finalX = newX;
-          }
-        }
-        
-        // Verificar escaleras (solo si realmente está sobre ellas y no está teleportando)
-        if (isOnStairs(finalX, finalY) && !isTeleporting) {
-          setIsTeleporting(true);
-          // Teleport inmediato
-          if (currentFloor === 'second') {
-            setCurrentFloor('first');
-            setPlayerPos({ x: finalX, y: TILE_SIZE * 1 + TILE_SIZE / 2 });
-          } else {
-            setCurrentFloor('second');
-            setPlayerPos({ x: finalX, y: TILE_SIZE * 1 + TILE_SIZE / 2 });
-          }
-          // Permitir movimiento después de 200ms
-          setTimeout(() => {
-            setIsTeleporting(false);
-          }, 200);
-          return prev; // Mantener posición actual durante el teleport
-        }
-        
-        // Verificar puerta (salir al mapa de la ciudad)
-        if (isOnDoor(finalX, finalY)) {
-          if (onExitToCity) {
-            onExitToCity();
-          } else {
-            onSceneComplete();
-          }
-          return prev;
-        }
-        
-        // Verificar NPC
-        if (isNearNPC(finalX, finalY) && !hasPokedex) {
-          setCanMove(false);
-          setActiveDialogs(npcDialogs);
-          setCurrentDialogIndex(0);
-          setShowNPCDialog(true);
-          return prev;
-        }
-        
-        return { x: finalX, y: finalY };
-      });
-    }, 16); // ~60 FPS
-    
-    return () => clearInterval(moveInterval);
-  }, [canMove, scene, keysPressed, currentFloor, hasPokedex, onSceneComplete, isTeleporting]);
-  
+    requestRef.current = requestAnimationFrame(movePlayer);
+    return () => {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    };
+  }, [movePlayer]);
+
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (canMove && scene === 'house') {
       const movementKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'W', 'a', 'A', 's', 'S', 'd', 'D'];
       if (movementKeys.includes(e.key)) {
         e.preventDefault();
-        setKeysPressed((prev) => new Set(prev).add(e.key));
+        keysPressed.current.add(e.key);
       }
     }
   }, [canMove, scene]);
-  
+
   const handleKeyUp = useCallback((e: KeyboardEvent) => {
     if (canMove && scene === 'house') {
-      setKeysPressed((prev) => {
-        const newSet = new Set(prev);
-        newSet.delete(e.key);
-        return newSet;
-      });
+      keysPressed.current.delete(e.key);
     }
   }, [canMove, scene]);
-  
+
   const handleKeyPress = useCallback((e: KeyboardEvent) => {
     if (canMove) return;
-    
+
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      
+
       if (isTyping) {
         if (currentDialogIndex >= 0 && currentDialogIndex < dialogs.length) {
           const currentDialog = dialogs[currentDialogIndex];
@@ -374,7 +416,7 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
         }
         return;
       }
-      
+
       if (currentDialogIndex >= 0 && currentDialogIndex < dialogs.length - 1) {
         setCurrentDialogIndex((prev) => prev + 1);
       } else if (currentDialogIndex === dialogs.length - 1) {
@@ -396,7 +438,7 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
       }
     }
   }, [isTyping, currentDialogIndex, dialogs.length, scene, onSceneComplete, canMove, showNPCDialog]);
-  
+
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keydown', handleKeyPress);
@@ -407,18 +449,18 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
       window.removeEventListener('keyup', handleKeyUp);
     };
   }, [handleKeyDown, handleKeyPress, handleKeyUp]);
-  
-  const currentDialog = currentDialogIndex >= 0 && currentDialogIndex < dialogs.length 
-    ? dialogs[currentDialogIndex] 
+
+  const currentDialog = currentDialogIndex >= 0 && currentDialogIndex < dialogs.length
+    ? dialogs[currentDialogIndex]
     : null;
   const showCursor = !isTyping && currentDialogIndex >= 0 && currentDialogIndex < dialogs.length;
   const showDialog = !canMove && currentDialogIndex >= 0 && currentDialogIndex < dialogs.length;
-  
+
   // Detectar tipos de tiles para renderizado
   const getTileType = (x: number, y: number, floor: Floor) => {
     const map = floor === 'second' ? secondFloorMap : firstFloorMap;
     const isWalkable = map[y][x];
-    
+
     if (!isWalkable) {
       // Muebles segundo piso
       if (floor === 'second') {
@@ -435,19 +477,19 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
       }
       return 'wall';
     }
-    
+
     // Escaleras (esquina superior derecha en ambos pisos)
     if ((x === 17 || x === 18) && y === 1) return 'stairs';
-    
+
     // Puerta (primer piso, abajo centro)
     if (floor === 'first' && (x === 9 || x === 10) && y === 13) return 'door';
-    
+
     // NPC
     if (floor === 'first' && x === 10 && y === 7) return 'npc';
-    
+
     return 'floor';
   };
-  
+
   return (
     <div className={`game-scene scene-${scene}`}>
       <div className="scene-background">
@@ -465,13 +507,13 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
               {Array.from({ length: MAP_HEIGHT }).map((_, y) =>
                 Array.from({ length: MAP_WIDTH }).map((_, x) => {
                   const tileType = getTileType(x, y, currentFloor);
-                  
+
                   return (
                     <div
                       key={`${x}-${y}`}
                       className={`tile tile-${tileType}`}
                     >
-                      {tileType === 'npc' && currentFloor === 'first' && !hasPokedex && (
+                      {tileType === 'npc' && currentFloor === 'first' && (
                         <div className="npc-sprite">👤</div>
                       )}
                     </div>
@@ -480,7 +522,7 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
               )}
               {/* Jugador renderizado sobre los tiles */}
               {canMove && (
-                <div 
+                <div
                   className="player-sprite"
                   style={{
                     position: 'absolute',
@@ -505,7 +547,7 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
           </div>
         )}
       </div>
-      
+
       {showDialog && (
         <div className="dialog-box">
           <div className="dialog-speaker">{currentDialog?.speaker}</div>
@@ -518,11 +560,11 @@ export default function GameScene({ playerName, onSceneComplete, onExitToCity, o
           )}
         </div>
       )}
-      
+
       {/* Barra de herramientas */}
       {hasPokedex && (
         <div className="toolbar">
-          <div 
+          <div
             className="toolbar-item pokedex-tool"
             onClick={() => {
               if (onOpenPokedex) {

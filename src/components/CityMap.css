@@ -2,13 +2,19 @@
   width: 100vw;
   height: 100vh;
   background: #87CEEB;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
   position: relative;
   overflow: hidden;
+  /* Hide overflow for camera */
   font-family: 'Courier New', monospace;
+  /* Remove flex centering as we use absolute positioning for camera */
+}
+
+.game-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  /* Hardware acceleration */
 }
 
 .city-name {
@@ -72,8 +78,52 @@
   top: 50%;
   left: 0;
   transform: translateY(-50%);
-  background: #8B7355;
+  background: #C4A574;
   opacity: 0.3;
+}
+
+.tile-parking {
+  background: #333;
+  border: 1px dashed white;
+}
+
+.tile-building-main {
+  background: #bf5b4b;
+  /* Roof color */
+  border: 1px solid #8e443d;
+}
+
+.tile-building-lab {
+  background: #6a7c8f;
+  border: 1px solid #485763;
+}
+
+.tile-water {
+  background: #4fb9e8;
+  animation: wave 3s infinite linear;
+}
+
+.tile-field {
+  background: #6cb055;
+  border: 1px dotted rgba(255, 255, 255, 0.5);
+}
+
+.tile-track-border {
+  background: #d46a6a;
+}
+
+@keyframes wave {
+  0% {
+    opacity: 0.8;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.8;
+  }
 }
 
 /* Jugador */
@@ -145,12 +195,12 @@
     width: 24px;
     height: 24px;
   }
-  
+
   .player-sprite {
     width: 24px;
     height: 24px;
   }
-  
+
   .player-box {
     width: 18px;
     height: 18px;

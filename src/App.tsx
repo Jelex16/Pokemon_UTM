@@ -64,7 +64,10 @@ function App() {
     setCurrentScene('cityMap')
   }
 
-  const handleOpenPokedex = () => {
+  const handleOpenPokedex = (currentPos?: { x: number; y: number }) => {
+    if (currentPos) {
+      saveGameData({ ...gameData, cityPosition: currentPos })
+    }
     setCurrentScene('pokedex')
   }
 
@@ -92,17 +95,18 @@ function App() {
             playerName={gameData.playerName}
             onSceneComplete={handleGameSceneComplete}
             onExitToCity={handleExitToCity}
-            onOpenPokedex={handleOpenPokedex}
+            onOpenPokedex={() => handleOpenPokedex()}
             hasPokedex={gameData.hasPokedex}
             onPokedexObtained={handlePokedexObtained}
           />
         )
       case 'cityMap':
         return (
-          <CityMap 
+          <CityMap
             playerName={gameData.playerName}
             hasPokedex={gameData.hasPokedex}
             onOpenPokedex={handleOpenPokedex}
+            initialPosition={gameData.cityPosition}
           />
         )
       case 'pokedex':
