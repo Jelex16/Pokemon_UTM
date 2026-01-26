@@ -98,6 +98,70 @@
   border: 1px solid #485763;
 }
 
+.tile-gym-grass {
+  background: #4caf50;
+  /* Green */
+  border: 2px solid #2e7d32;
+  position: relative;
+}
+
+.tile-gym-grass::after {
+  content: '🌿';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+}
+
+.tile-gym-water {
+  background: #2196f3;
+  /* Blue */
+  border: 2px solid #1565c0;
+  position: relative;
+}
+
+.tile-gym-water::after {
+  content: '💧';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+}
+
+.tile-gym-fire {
+  background: #f44336;
+  /* Red */
+  border: 2px solid #c62828;
+  position: relative;
+}
+
+.tile-gym-fire::after {
+  content: '🔥';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+}
+
+.tile-poke-center {
+  background: #e91e63;
+  /* Pinkish/Red */
+  border: 2px solid #ad1457;
+  position: relative;
+}
+
+.tile-poke-center::after {
+  content: '🏥';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+}
+
 .tile-water {
   background: #4fb9e8;
   animation: wave 3s infinite linear;
